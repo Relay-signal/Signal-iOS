@@ -1,0 +1,46 @@
+name: Relay iOS unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths: ['native/**', '.github/workflows/relay-ios.yml']
+  pull_request:
+    branches: [development]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            native
+            .github/workflows/relay-ios.yml
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.1
+          components: rustfmt, clippy
+      - run: cargo test --locked -p relay-mobile
+      - run: cargo clippy --locked -p relay-mobile --all-targets -- -D warnings
+      - run: bash scripts/install-xcodegen.sh
+      - name: Build device archive and unsigned IPA
+        run: PATH="$PWD/.build/bin:$PATH" bash scripts/build-ipa.sh
+      - name: Run iPhone and iPad simulator checks
+        run: bash scripts/test-simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Relay-iOS-unsigned
+          path: native/.build/Relay-unsigned.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Relay-iOS-test-results
+          path: native/.build/*-RelayTests.xcresult
+          if-no-files-found: ignore

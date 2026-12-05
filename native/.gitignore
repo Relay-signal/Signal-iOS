@@ -1,0 +1,8 @@
+/.build/
+/Frameworks/
+/Relay.xcodeproj/
+*.ipa
+*.xcarchive
+*.xcresult
+xcuserdata/
+.DS_Store
