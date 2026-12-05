@@ -29,18 +29,29 @@ jobs:
       - run: cargo clippy --locked -p relay-mobile --all-targets -- -D warnings
       - run: bash scripts/install-xcodegen.sh
       - name: Build device archive and unsigned IPA
+        id: archive
         run: PATH="$PWD/.build/bin:$PATH" bash scripts/build-ipa.sh
-      - name: Run iPhone and iPad simulator checks
-        run: bash scripts/test-simulator.sh
-      - uses: actions/upload-artifact@v4
-        if: success()
+      - name: Upload unsigned IPA
+        id: ipa
+        uses: actions/upload-artifact@v4
         with:
           name: Relay-iOS-unsigned
           path: native/.build/Relay-unsigned.ipa
+          include-hidden-files: true
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+          compression-level: 0
+      - name: Link IPA download
+        run: |
+          echo '### Relay iPhone/iPad IPA' >> "$GITHUB_STEP_SUMMARY"
+          echo '[Download unsigned IPA](${{ steps.ipa.outputs.artifact-url }}) — sign it locally before installing.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Simulator test results are reported separately below; an artifact is not a claim that tests passed.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Run iPhone and iPad simulator checks
+        run: bash scripts/test-simulator.sh
+      - name: Upload simulator diagnostics
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Relay-iOS-test-results
           path: native/.build/*-RelayTests.xcresult
+          include-hidden-files: true
           if-no-files-found: ignore

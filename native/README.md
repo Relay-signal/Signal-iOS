@@ -22,13 +22,17 @@ a source snapshot recorded in `SOURCE.json` until reviewed releases are publishe
 - [x] Actual exported C ABI: initialization, concurrent calls, JSON errors, input
   limits, response ownership and encrypted offline catalog exercised via ctypes.
 - [x] Swift syntax parsed locally; project/plist/workflow structure checked.
-- [ ] Xcode typecheck, device archive and unsigned IPA artifact — requires macOS.
+- [x] Xcode device archive and IPA packaging succeeded in GitHub Actions.
+- [ ] Downloadable IPA artifact and complete iPhone/iPad UI tests — follow-up run pending.
 - [ ] iPhone/iPad simulator tests — written, not run on this Windows host.
 - [ ] Physical iPhone/iPad installation, signing/refresh, accessibility and UI review.
 - [ ] Measured mobile CPU/RAM/startup, security audit, backups/device recovery.
 
-An IPA has **not** been built or installed here. The workflow uploads it only
-after the Apple build and both simulator test runs succeed.
+The first macOS run compiled and packaged the IPA, then failed a simulator UI
+assertion. The updated workflow uploads **Relay-iOS-unsigned** immediately after
+packaging, before simulator tests. Test failures still fail the run; their result
+bundles are uploaded separately. The job summary links the unsigned IPA download.
+No physical device installation is claimed.
 
 ## Build an IPA on a Mac
 
@@ -50,7 +54,8 @@ the installed app has no update/discovery/telemetry infrastructure.
 
 Alternatively, push the additive source and `.github/workflows/relay-ios.yml` to
 **development**, then open GitHub Actions → **Relay iOS unsigned IPA**. A successful
-run produces **Relay-iOS-unsigned** and simulator test-result artifacts. If a
+archive produces **Relay-iOS-unsigned** even if a later simulator test fails.
+The workflow also uploads simulator test-result artifacts, including failures. If a
 workflow exists only on a non-default branch, its push trigger still builds it;
 GitHub may not expose Run workflow until the workflow is on the default branch.
 Do not change `main` just to obtain the button.
@@ -141,3 +146,8 @@ sessions, but does not revoke the server's issued session before its expiry.
 Communities/channels, read receipts, voice/video, push, notifications, shared
 multi-device history and administration are not implemented in this iOS target.
 See the copied SECURITY.md and ROADMAP.md for shared-core limitations.
+
+Simulator tests use ad-hoc signing and simulator-only app/Keychain entitlements.
+These are not used for the unsigned device archive and need no Apple account.
+UI tests fail explicitly on native vault startup errors; they never use a
+plaintext or fake Keychain fallback.

@@ -84,6 +84,8 @@ struct SettingsView: View {
                 }.disabled(store.account == nil)
                 Section("Appearance") {
                     Picker("Theme",selection:$theme) {Text("Dark").tag("dark");Text("Light").tag("light");Text("AMOLED").tag("amoled")}
+                        .pickerStyle(.menu).accessibilityIdentifier("appearanceTheme")
+                        .accessibilityValue(theme == "amoled" ? "AMOLED" : theme == "light" ? "Light" : "Dark")
                     Picker("Accent",selection:$accent) {Text("Blue").tag("blue");Text("Mint").tag("mint");Text("Purple").tag("purple");Text("Rose").tag("rose");Text("Orange").tag("orange")}
                 }
                 Section("Connection") {

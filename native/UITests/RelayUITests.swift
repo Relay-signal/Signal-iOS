@@ -1,23 +1,51 @@
 import XCTest
 
 final class RelayUITests: XCTestCase {
+    private func waitForUnlockedApp(_ app: XCUIApplication) throws {
+        let settings=app.buttons["Profile and settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout:20))
+        let loaded=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in settings.isEnabled },object:nil)
+        XCTAssertEqual(XCTWaiter.wait(for:[loaded],timeout:20),.completed)
+        let alert=app.alerts["Relay"]
+        if alert.exists {
+            let message=alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator:" | ")
+            XCTFail("Relay failed to unlock its real native vault: \(message)")
+            throw NSError(domain:"RelayStartup",code:1,userInfo:[NSLocalizedDescriptionKey:message])
+        }
+    }
+    private func themePicker(_ app: XCUIApplication) -> XCUIElement {
+        let theme=app.buttons["appearanceTheme"]
+        for _ in 0..<5 {
+            if theme.exists && theme.isHittable {break}
+            app.swipeUp()
+        }
+        XCTAssertTrue(theme.waitForExistence(timeout:5))
+        return theme
+    }
     func testOfflineLaunchAndLocalAppearanceSettings() throws {
         let app=XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.buttons["Profile and settings"].waitForExistence(timeout:15))
+        try waitForUnlockedApp(app)
         app.buttons["Profile and settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:5))
-        XCTAssertTrue(app.staticTexts["Appearance"].exists)
+        let theme=themePicker(app)
+        theme.tap()
+        app.buttons["AMOLED"].tap()
+        XCTAssertEqual(theme.value as? String,"AMOLED")
         app.buttons["Done"].tap()
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["Profile and settings"].waitForExistence(timeout:15))
-        // No server process is required for either launch.
+        try waitForUnlockedApp(app)
+        app.buttons["Profile and settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:5))
+        XCTAssertEqual(themePicker(app).value as? String,"AMOLED")
+        app.buttons["Done"].tap()
+        // Real encrypted vault and appearance persist without any server process.
     }
     func testTabletRotationKeepsNavigationAvailable() throws {
         let app=XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.buttons["Profile and settings"].waitForExistence(timeout:15))
+        try waitForUnlockedApp(app)
         XCUIDevice.shared.orientation = .landscapeLeft
         let landscape=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in app.frame.width > app.frame.height },object:nil)
         XCTAssertEqual(XCTWaiter.wait(for:[landscape],timeout:8),.completed)

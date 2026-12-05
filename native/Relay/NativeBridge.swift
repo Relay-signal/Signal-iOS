@@ -69,7 +69,7 @@ private enum Keychain {
         let status = SecItemCopyMatching(lookup as CFDictionary, &result)
         if status == errSecSuccess, let data = result as? Data, data.count == 32 { return data }
         guard status == errSecItemNotFound && !existingVault else {
-            throw RelayError(message: "Cannot unlock Relay's Keychain key. Unlock your iPhone and reopen Relay. Saved keys will not be replaced.")
+            throw RelayError(message: "Cannot unlock Relay's Keychain key (OSStatus \(status)). Unlock your iPhone and reopen Relay. Saved keys will not be replaced.")
         }
         var key = Data(count: 32)
         let randomStatus = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }
@@ -77,7 +77,8 @@ private enum Keychain {
         var entry = query
         entry[kSecValueData as String] = key
         entry[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        guard SecItemAdd(entry as CFDictionary, nil) == errSecSuccess else { throw RelayError(message: "Could not protect Relay's local encryption key") }
+        let writeStatus = SecItemAdd(entry as CFDictionary, nil)
+        guard writeStatus == errSecSuccess else { throw RelayError(message: "Could not protect Relay's local encryption key (OSStatus \(writeStatus))") }
         return key
     }
 }

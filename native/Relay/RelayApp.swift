@@ -170,7 +170,7 @@ struct RootView: View {
                         }
                         Spacer(minLength:0); Image(systemName:"gearshape.fill").foregroundStyle(p.muted)
                     }.padding(12).background(p.rail.opacity(0.6))
-                }.buttonStyle(.plain).accessibilityLabel("Profile and settings")
+                }.buttonStyle(.plain).accessibilityLabel("Profile and settings").disabled(store.loading)
             }.background(p.sidebar)
         }.background(p.sidebar)
     }
