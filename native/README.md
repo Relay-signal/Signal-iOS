@@ -174,3 +174,5 @@ and bind its LAN interface. Firewall access may need to be enabled by the PC's
 administrator. Do not forward this plaintext port to the internet.
 
 HTTP confirmation/cancel UI tests and the 0.1.1 IPA await the new macOS Actions run.
+
+Version 0.1.2 adds a second HTTP confirmation with red warning text, and HTTP-specific connection failure messages. A connection failure does not mean HTTP was rejected: check the exact URL, iOS Local Network permission and PC firewall. Test Safari access to `/v1/instance` from the same device first.

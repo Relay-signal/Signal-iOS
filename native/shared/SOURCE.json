@@ -5,7 +5,7 @@
   "hash_format": "UTF-8 source with LF line endings",
   "sha256": {
     "relay-mobile/Cargo.toml": "2c3ec7509a491ccefb95efab3abeddc94e01382006f5c993f03044dc8483c10e",
-    "relay-mobile/src/lib.rs": "11fbf2d3e3f322c7f5cba8fb8ac2846e24bb3f8236d73ddc51cc3d7d49a5afc7",
+    "relay-mobile/src/lib.rs": "75dbcd369e05661ace58a75035277bedb579f5e9067616dbd348026eae1a0429",
     "relay-mobile/src/store.rs": "7f1512cb2328aa73d425300f3599d8c298fa13868f0649c83f1a1c906f726707",
     "relay-sdk/Cargo.toml": "cde1f5cb78adbd94c01557102e675277dee144eb3089c4b6b6805cbe9c8731a8",
     "relay-sdk/src/attachments.rs": "ccbc00660a81c4d4b6e9cecb98d9d9206af534a70b576b0620c482f15cc37e54",

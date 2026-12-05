@@ -56,6 +56,12 @@ final class RelayUITests: XCTestCase {
         warning.buttons["Cancel"].tap()
         XCTAssertFalse(warning.exists)
         XCTAssertTrue(app.navigationBars["Connect to Relay"].exists)
+        app.buttons["Sign in & sync"].tap()
+        XCTAssertTrue(warning.waitForExistence(timeout:5))
+        warning.buttons["Continue to final warning"].tap()
+        XCTAssertTrue(app.buttons["confirmHTTPFinally"].waitForExistence(timeout:5))
+        app.buttons["cancelHTTPFinally"].tap()
+        XCTAssertTrue(app.navigationBars["Connect to Relay"].waitForExistence(timeout:5))
     }
     func testTabletRotationKeepsNavigationAvailable() throws {
         let app=XCUIApplication()

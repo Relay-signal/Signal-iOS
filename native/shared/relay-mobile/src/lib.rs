@@ -120,7 +120,7 @@ impl Mobile {
         let mut response = request
             .send()
             .await
-            .context("Cannot connect securely. Saved messages remain available offline")?;
+            .map_err(|error| anyhow::anyhow!("{} {}. Check that the server is running, the address/port are correct, Local Network access is enabled for Relay, and the PC firewall permits the connection. Saved messages remain available offline.", if origin.starts_with("http://") {"Could not reach HTTP instance"} else {"Could not establish HTTPS connection to"}, if error.is_timeout() {format!("{origin} (timed out)")} else if error.is_connect() {format!("{origin} (connection failed)")} else {origin.to_owned()}))?;
         let status = response.status();
         let mut bytes = Zeroizing::new(Vec::new());
         while let Some(chunk) = response.chunk().await? {

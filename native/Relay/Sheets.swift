@@ -10,6 +10,7 @@ struct SignInView: View {
     @State private var password = ""
     @State private var register = false
     @State private var httpWarning = false
+    @State private var finalHTTPWarning = false
     @State private var pending: ConnectionAttempt?
     private struct ConnectionAttempt {
         let origin: String; let username: String; let password: String; let register: Bool
@@ -46,9 +47,26 @@ struct SignInView: View {
             }.scrollDismissesKeyboard(.interactively).navigationTitle("Connect to Relay")
              .alert("Unprotected HTTP connection",isPresented:$httpWarning,presenting:pending) { attempt in
                  Button("Cancel",role:.cancel) {pending=nil}
-                 Button("Connect using HTTP",role:.destructive) {connect(attempt,httpConfirmed:true)}
+                 Button("Continue to final warning",role:.destructive) {finalHTTPWarning=true}
              } message: { attempt in
                  Text("Connect to \(attempt.origin)?\n\nHTTP exposes your username, password, session token and routing metadata. People on the network can steal your account or alter server responses, including first-use contact keys. Message content still uses experimental end-to-end encryption, but HTTP is not a secure connection.\n\nUse only a network you trust. This permission expires when you choose Go offline or Relay leaves the foreground.")
+             }
+             .sheet(isPresented:$finalHTTPWarning,onDismiss:{pending=nil}) {
+                 NavigationStack {
+                     ScrollView { VStack(alignment:.leading,spacing:22) {
+                         Label("Final HTTP confirmation",systemImage:"exclamationmark.triangle.fill").font(.title2.bold()).foregroundStyle(.red)
+                         Text(pending?.origin ?? "").font(.headline).textSelection(.enabled)
+                         Text("Your password and session token will be sent without transport encryption. Someone on the network can steal your account or change server responses, including first-use encryption keys.").foregroundStyle(.red).font(.body.weight(.semibold))
+                         Text("Message content still uses experimental end-to-end encryption. That does not protect your login credentials over HTTP. Only continue on a network you trust.").foregroundStyle(.red)
+                         Button("I understand — connect using HTTP",role:.destructive) {
+                             guard let attempt=pending else {return}
+                             finalHTTPWarning=false
+                             connect(attempt,httpConfirmed:true)
+                         }.buttonStyle(.borderedProminent).tint(.red).accessibilityIdentifier("confirmHTTPFinally")
+                         Button("Cancel",role:.cancel) {finalHTTPWarning=false;pending=nil}.accessibilityIdentifier("cancelHTTPFinally")
+                         Spacer()
+                     }.padding(24) }.navigationTitle("Unprotected connection")
+                 }.interactiveDismissDisabled(store.busy)
              }
              .toolbar {ToolbarItem(placement:.cancellationAction) {Button("Cancel") {dismiss()}.disabled(store.busy)}}
              .onAppear {
