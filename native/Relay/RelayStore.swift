@@ -41,7 +41,7 @@ final class RelayStore: ObservableObject {
     private func scope(_ account: SavedAccount) -> [String: Any] {
         ["origin": account.origin, "instance_id": account.instanceID, "username": account.username]
     }
-    func authenticate(origin: String, username: String, password: String, register: Bool) async -> Bool {
+    func authenticate(origin: String, username: String, password: String, register: Bool, httpConfirmed: Bool = false) async -> Bool {
         guard let bridge, !busy else { return false }
         error = nil
         busy = true
@@ -51,7 +51,12 @@ final class RelayStore: ObservableObject {
             // A background pause must finish before a new MLS client opens.
             await lifecycleTask?.value
             guard generation == epoch else { return false }
-            let info: InstanceInfo = try await bridge.call("instance", ["origin": origin])
+            let requested = try Self.canonicalOrigin(origin)
+            if requested.hasPrefix("http://") {
+                guard httpConfirmed else { throw RelayError(message:"Confirm the HTTP warning before connecting") }
+                let _: EmptyReply = try await bridge.call("confirm_http", ["origin":requested,"confirmed":true])
+            }
+            let info: InstanceInfo = try await bridge.call("instance", ["origin": requested])
             guard info.protocol_version == 1 && info.messaging_available else { throw RelayError(message: "This instance does not support Relay messaging v1") }
             let canonical = info.origin
             if let previous = accounts.first(where: { $0.origin == canonical }), previous.instanceID != info.instance_id {

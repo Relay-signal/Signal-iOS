@@ -28,6 +28,7 @@ pub struct Mobile {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     lifecycle: tokio::sync::Mutex<()>,
     slots: tokio::sync::Semaphore,
+    http_consent: Mutex<std::collections::HashSet<String>>,
 }
 fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
     value[key]
@@ -37,18 +38,13 @@ fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
 fn origin(value: &Value) -> Result<String> {
     let url = reqwest::Url::parse(field(value, "origin")?)?;
     ensure!(
-        (url.scheme() == "https"
-            || url.scheme() == "http"
-                && matches!(
-                    url.host_str(),
-                    Some("localhost" | "127.0.0.1" | "[::1]" | "::1")
-                ))
+        matches!(url.scheme(), "https" | "http")
             && url.username().is_empty()
             && url.password().is_none()
             && url.path() == "/"
             && url.query().is_none()
             && url.fragment().is_none(),
-        "Use an HTTPS instance address; HTTP is allowed only on loopback for the simulator"
+        "Use an HTTP or HTTPS instance origin without credentials, paths, or queries"
     );
     Ok(url.origin().ascii_serialization())
 }
@@ -92,10 +88,15 @@ impl Mobile {
             sessions: Mutex::new(HashMap::new()),
             lifecycle: tokio::sync::Mutex::new(()),
             slots: tokio::sync::Semaphore::new(8),
+            http_consent: Mutex::new(std::collections::HashSet::new()),
         })
     }
     pub fn call(&self, request: Value) -> Result<Value> {
         self.runtime.block_on(self.execute(request))
+    }
+    fn require_transport_consent(&self, origin: &str) -> Result<()> {
+        ensure!(!origin.starts_with("http://") || self.http_consent.lock().map_err(|_|anyhow::anyhow!("consent unavailable"))?.contains(origin), "HTTP confirmation required: passwords, session tokens and routing metadata are exposed on this connection");
+        Ok(())
     }
     async fn http(
         &self,
@@ -104,6 +105,7 @@ impl Mobile {
         body: Option<&Value>,
         token: Option<&str>,
     ) -> Result<Value> {
+        self.require_transport_consent(origin)?;
         let mut request = if body.is_some() {
             self.http.post(format!("{origin}{path}"))
         } else {
@@ -173,6 +175,10 @@ impl Mobile {
             for origin in origins {
                 self.disconnect(&origin).await?;
             }
+            self.http_consent
+                .lock()
+                .map_err(|_| anyhow::anyhow!("consent unavailable"))?
+                .clear();
             return Ok(Value::Null);
         }
         let _permit = self
@@ -203,6 +209,26 @@ impl Mobile {
             _ => {}
         }
         let origin = origin(&request)?;
+        if action == "confirm_http" {
+            ensure!(
+                origin.starts_with("http://") && request["confirmed"] == true,
+                "explicit HTTP confirmation required"
+            );
+            let mut approved = self
+                .http_consent
+                .lock()
+                .map_err(|_| anyhow::anyhow!("consent unavailable"))?;
+            ensure!(
+                approved.len() < 16 || approved.contains(&origin),
+                "HTTP consent limit reached"
+            );
+            approved.insert(origin);
+            return Ok(Value::Null);
+        }
+        if action != "cached" {
+            self.require_transport_consent(&origin)?;
+        }
+
         if action == "instance" {
             let mut info = self.http(&origin, "/v1/instance", None, None).await?;
             ensure!(info.is_object(), "invalid instance response");
@@ -261,19 +287,18 @@ impl Mobile {
             let me = self.http(&origin, "/v1/me", None, Some(&token)).await?;
             let username = field(&me, "username")?;
             let scope = account_scope(&origin, instance, username)?;
-            let client = Arc::new(
-                MessagingClient::connect_saved(
-                    &origin,
-                    &token,
-                    username,
-                    instance,
-                    Arc::new(AccountStore {
-                        vault: self.vault.clone(),
-                        scope,
-                    }),
+            let store: Arc<dyn relay_sdk::StateStore> = Arc::new(AccountStore {
+                vault: self.vault.clone(),
+                scope,
+            });
+            let client = Arc::new(if origin.starts_with("http://") {
+                MessagingClient::connect_saved_with_http_consent(
+                    &origin, &token, username, instance, store, &origin,
                 )
-                .await?,
-            );
+                .await?
+            } else {
+                MessagingClient::connect_saved(&origin, &token, username, instance, store).await?
+            });
             let snapshot = client.snapshot().await;
             self.sessions
                 .lock()
@@ -434,9 +459,38 @@ pub unsafe extern "C" fn relay_mobile_free(value: *mut c_char) {
 mod tests {
     use super::*;
     #[test]
+    fn http_approval_is_exact_explicit_and_session_only() {
+        let root = std::env::temp_dir().join(format!("relay-consent-{}", rand::random::<u64>()));
+        let mobile = Mobile::new(&root, &[9; 32]).unwrap();
+        let address = "http://192.168.0.6:8080";
+        assert!(mobile.require_transport_consent(address).is_err());
+        assert!(mobile
+            .call(json!({"action":"confirm_http","origin":address,"confirmed":false}))
+            .is_err());
+        mobile
+            .call(json!({"action":"confirm_http","origin":address,"confirmed":true}))
+            .unwrap();
+        mobile.require_transport_consent(address).unwrap();
+        assert!(mobile
+            .require_transport_consent("http://192.168.0.7:8080")
+            .is_err());
+        assert!(mobile
+            .require_transport_consent("http://192.168.0.6:8081")
+            .is_err());
+        mobile.call(json!({"action":"pause"})).unwrap();
+        assert!(mobile.require_transport_consent(address).is_err());
+        drop(mobile);
+        let reopened = Mobile::new(&root, &[9; 32]).unwrap();
+        assert!(reopened.require_transport_consent(address).is_err());
+        reopened
+            .require_transport_consent("https://example.com")
+            .unwrap();
+        drop(reopened);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
     fn origin_validation_and_ffi_bounds() {
         for value in [
-            "http://192.168.1.2:8080",
             "https://user:pass@host",
             "https://host/path",
             "https://host?query=1",

@@ -23,8 +23,8 @@ a source snapshot recorded in `SOURCE.json` until reviewed releases are publishe
   limits, response ownership and encrypted offline catalog exercised via ctypes.
 - [x] Swift syntax parsed locally; project/plist/workflow structure checked.
 - [x] Xcode device archive and IPA packaging succeeded in GitHub Actions.
-- [ ] Downloadable IPA artifact and complete iPhone/iPad UI tests — follow-up run pending.
-- [ ] iPhone/iPad simulator tests — written, not run on this Windows host.
+- [x] Downloadable IPA artifact and complete iPhone/iPad simulator unit/UI tests — verified in Actions run 47467398614.
+- [x] iPhone/iPad simulator tests passed on the macOS Actions runner; physical-device testing remains pending.
 - [ ] Physical iPhone/iPad installation, signing/refresh, accessibility and UI review.
 - [ ] Measured mobile CPU/RAM/startup, security audit, backups/device recovery.
 
@@ -104,7 +104,7 @@ DNS/routing and firewall rules. Maintain your own certificates; no Relay service
 is involved. This is experimental HTTPS hosting, not a claim of public-deployment
 hardening. Do not use the public test certificates. User-installed private CAs
 are not automatically read from iOS Keychain by Rustls in this version; there is
-no trust-all or plaintext-LAN exception.
+no trust-all TLS mode. HTTP instead requires the explicit warning described below.
 
 The simulator on the same Mac can use `http://127.0.0.1:8080` with a loopback
 development server. This does not work for a server running on another computer.
@@ -151,3 +151,26 @@ Simulator tests use ad-hoc signing and simulator-only app/Keychain entitlements.
 These are not used for the unsigned device archive and need no Apple account.
 UI tests fail explicitly on native vault startup errors; they never use a
 plaintext or fake Keychain fallback.
+
+Verified run: https://github.com/Relay-signal/Signal-iOS/actions/runs/47467398614
+Unsigned IPA artifact: https://github.com/Relay-signal/Signal-iOS/actions/runs/47467398614/artifacts/15911040521
+
+## Explicit HTTP transport (experimental)
+
+HTTP is available after a warning and explicit confirmation naming the exact
+origin. Cancel sends no network request. Approval is memory-only, scoped to the
+origin and cleared by Go offline/backgrounding/restart. The Rust bridge rejects
+unapproved HTTP requests, including discovery and login. There is no automatic
+HTTPS downgrade. An HTTP banner remains visible while messaging.
+
+HTTP exposes account passwords, bearer tokens, usernames and routing metadata;
+network attackers can steal accounts and substitute first-use contact keys.
+Message payloads still use experimental MLS encryption, but this does not make
+HTTP a secure connection. Use HTTPS whenever possible.
+
+For the Windows PC on the same Wi-Fi, enter `http://192.168.0.6:8080` and confirm
+the warning. The server must explicitly enable `server.allow_insecure_http = true`
+and bind its LAN interface. Firewall access may need to be enabled by the PC's
+administrator. Do not forward this plaintext port to the internet.
+
+HTTP confirmation/cancel UI tests and the 0.1.1 IPA await the new macOS Actions run.

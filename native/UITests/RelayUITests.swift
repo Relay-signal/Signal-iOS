@@ -42,6 +42,21 @@ final class RelayUITests: XCTestCase {
         app.buttons["Done"].tap()
         // Real encrypted vault and appearance persist without any server process.
     }
+    func testHTTPRequiresConfirmationBeforeConnecting() throws {
+        let app=XCUIApplication(); app.launch(); try waitForUnlockedApp(app)
+        app.buttons["Add or sign into an instance"].tap()
+        let address=app.textFields["instanceAddress"]; address.tap(); address.typeText("http://192.168.0.6:8080")
+        let username=app.textFields["accountUsername"]; username.tap(); username.typeText("consent_test")
+        let password=app.secureTextFields["accountPassword"]; password.tap(); password.typeText("test password only")
+        app.swipeUp()
+        app.buttons["Sign in & sync"].tap()
+        let warning=app.alerts["Unprotected HTTP connection"]
+        XCTAssertTrue(warning.waitForExistence(timeout:5))
+        XCTAssertTrue(warning.staticTexts.allElementsBoundByIndex.map(\.label).joined().contains("http://192.168.0.6:8080"))
+        warning.buttons["Cancel"].tap()
+        XCTAssertFalse(warning.exists)
+        XCTAssertTrue(app.navigationBars["Connect to Relay"].exists)
+    }
     func testTabletRotationKeepsNavigationAvailable() throws {
         let app=XCUIApplication()
         app.launch()

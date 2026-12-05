@@ -9,6 +9,18 @@ struct SignInView: View {
     @State private var username = ""
     @State private var password = ""
     @State private var register = false
+    @State private var httpWarning = false
+    @State private var pending: ConnectionAttempt?
+    private struct ConnectionAttempt {
+        let origin: String; let username: String; let password: String; let register: Bool
+    }
+    private func connect(_ attempt: ConnectionAttempt, httpConfirmed: Bool) {
+        Task {
+            let success=await store.authenticate(origin:attempt.origin,username:attempt.username,password:attempt.password,register:attempt.register,httpConfirmed:httpConfirmed)
+            password=""; pending=nil
+            if success {dismiss()}
+        }
+    }
     var body: some View {
         NavigationStack {
             Form {
@@ -18,19 +30,26 @@ struct SignInView: View {
                     SecureField("Password",text:$password).textContentType(register ? .newPassword : .password).accessibilityIdentifier("accountPassword")
                     Toggle("Create a new account",isOn:$register)
                 } header: {Text("Your independent instance")} footer: {
-                    Text("No phone number or email. Use your instance's HTTPS address. For the simulator on the server's Mac, loopback HTTP is also supported.")
+                    Text("No phone number or email. HTTPS is recommended. HTTP requires explicit confirmation and exposes your password and session token to network observers.")
                 }
                 Button {
-                    Task {
-                        let success=await store.authenticate(origin:origin.trimmingCharacters(in:.whitespacesAndNewlines),username:username,password:password,register:register)
-                        password=""
-                        if success {dismiss()}
-                    }
+                    do {
+                        let address=try RelayStore.canonicalOrigin(origin.trimmingCharacters(in:.whitespacesAndNewlines))
+                        let attempt=ConnectionAttempt(origin:address,username:username,password:password,register:register)
+                        if address.hasPrefix("http://") {pending=attempt;httpWarning=true}
+                        else {connect(attempt,httpConfirmed:false)}
+                    } catch {store.error=error.localizedDescription}
                 } label:{ HStack { Text(register ? "Create account & connect" : "Sign in & sync"); Spacer(); if store.busy {ProgressView()} } }
                     .disabled(store.busy || origin.isEmpty || username.isEmpty || password.isEmpty)
                 if let error=store.error {Section {Text(error).font(.caption).foregroundStyle(.red)}}
                 Section {Text("Relay opens saved messages offline. Signing in starts foreground sync; leaving the app stops it. Passwords and session tokens are not saved.").font(.caption)}
-            }.navigationTitle("Connect to Relay")
+            }.scrollDismissesKeyboard(.interactively).navigationTitle("Connect to Relay")
+             .alert("Unprotected HTTP connection",isPresented:$httpWarning,presenting:pending) { attempt in
+                 Button("Cancel",role:.cancel) {pending=nil}
+                 Button("Connect using HTTP",role:.destructive) {connect(attempt,httpConfirmed:true)}
+             } message: { attempt in
+                 Text("Connect to \(attempt.origin)?\n\nHTTP exposes your username, password, session token and routing metadata. People on the network can steal your account or alter server responses, including first-use contact keys. Message content still uses experimental end-to-end encryption, but HTTP is not a secure connection.\n\nUse only a network you trust. This permission expires when you choose Go offline or Relay leaves the foreground.")
+             }
              .toolbar {ToolbarItem(placement:.cancellationAction) {Button("Cancel") {dismiss()}.disabled(store.busy)}}
              .onAppear {
                  origin=store.account?.origin ?? ""

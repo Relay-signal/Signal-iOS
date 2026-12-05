@@ -32,6 +32,10 @@ struct ConversationView: View {
                     Text(store.connected ? chat.securityLabel : "Offline · Saved history · Sign in to sync")
                     Spacer(minLength:0)
                 }.font(.caption2).foregroundStyle(p.muted).padding(.horizontal,16).padding(.vertical,8).background(p.sidebar)
+                if store.connected && store.account?.origin.hasPrefix("http://") == true {
+                    Label("HTTP transport · Password and session exposed",systemImage:"exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange).padding(8).frame(maxWidth:.infinity,alignment:.leading).background(p.sidebar)
+                }
                 if let warning=store.snapshot?.security_errors.last {
                     Text(warning).font(.caption).foregroundStyle(.orange).padding(12).frame(maxWidth:.infinity,alignment:.leading).background(p.rail)
                 }

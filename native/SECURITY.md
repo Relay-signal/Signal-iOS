@@ -89,3 +89,7 @@ Mobile Apple API integration and signing have not been runtime-verified here.
 The Swift privacy manifest is a build declaration, not an independent network
 isolation or App Store compliance audit. This is an experimental sideloading
 build path, not a production/security-reviewed release.
+
+## Explicit insecure HTTP option
+
+iOS 0.1.1 permits HTTP only after a warning identifying the exact origin and explicit user confirmation. The bridge keeps a bounded, memory-only origin approval set, cleared on background/manual offline and restart. Credentials and routing metadata are exposed; TLS authentication and first-use key assurance are absent. MLS encryption remains active and is never replaced by plaintext messages. Existing default desktop/SDK APIs remain HTTPS/loopback-only. The server allows non-loopback HTTP only with explicit allow_insecure_http=true; use a trusted LAN and never internet port forwarding. HTTPS remains recommended.

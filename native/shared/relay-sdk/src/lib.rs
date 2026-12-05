@@ -123,7 +123,16 @@ impl MessagingClient {
         username: &str,
         expected_instance: &str,
     ) -> Result<Self> {
-        Self::connect_inner(origin, token, username, expected_instance, None, false).await
+        Self::connect_inner(
+            origin,
+            token,
+            username,
+            expected_instance,
+            None,
+            false,
+            false,
+        )
+        .await
     }
     pub async fn connect_saved(
         origin: &str,
@@ -132,7 +141,22 @@ impl MessagingClient {
         instance: &str,
         store: Arc<dyn StateStore>,
     ) -> Result<Self> {
-        Self::connect_inner(origin, token, username, instance, Some(store), true).await
+        Self::connect_inner(origin, token, username, instance, Some(store), true, false).await
+    }
+    /// Explicit native-client exception; never inferred from a failed TLS connection.
+    pub async fn connect_saved_with_http_consent(
+        origin: &str,
+        token: &str,
+        username: &str,
+        instance: &str,
+        store: Arc<dyn StateStore>,
+        confirmed_origin: &str,
+    ) -> Result<Self> {
+        ensure!(
+            origin == confirmed_origin && origin.starts_with("http://"),
+            "HTTP consent must match this exact origin"
+        );
+        Self::connect_inner(origin, token, username, instance, Some(store), true, true).await
     }
     async fn connect_inner(
         origin: &str,
@@ -141,15 +165,17 @@ impl MessagingClient {
         expected_instance: &str,
         store: Option<Arc<dyn StateStore>>,
         automatic_trust: bool,
+        http_consent: bool,
     ) -> Result<Self> {
         let url = reqwest::Url::parse(origin)?;
         ensure!(
             (url.scheme() == "https"
                 || url.scheme() == "http"
-                    && matches!(
-                        url.host_str(),
-                        Some("127.0.0.1" | "localhost" | "[::1]" | "::1")
-                    ))
+                    && (http_consent
+                        || matches!(
+                            url.host_str(),
+                            Some("127.0.0.1" | "localhost" | "[::1]" | "::1")
+                        )))
                 && url.origin().ascii_serialization() == origin
                 && url.username().is_empty()
                 && url.password().is_none(),
